@@ -178,8 +178,18 @@ public final class TrustedIntermediaryController {
     if (trustedIntermediaryGroup.isEmpty()) {
       return notFound();
     }
-    String applicantName =
-        accountRepository.lookupAccount(accountId).get().getApplicantDisplayName();
+    // Only allow viewing accounts managed by the current TI's group. Sourcing the account from the
+    // group's managed accounts (rather than a direct lookup by id) prevents a TI from viewing
+    // accounts that belong to a different TI group. This mirrors the ownership check that
+    // TrustedIntermediaryService.updateClientInfo already enforces on the edit (write) path.
+    Optional<AccountModel> accountToEdit =
+        trustedIntermediaryGroup.get().getManagedAccounts().stream()
+            .filter(managedAccount -> managedAccount.id.equals(accountId))
+            .findAny();
+    if (accountToEdit.isEmpty()) {
+      return unauthorized();
+    }
+    String applicantName = accountToEdit.get().getApplicantDisplayName();
     return ok(
         editTiClientView.render(
             /* tiGroup= */ trustedIntermediaryGroup.get(),
